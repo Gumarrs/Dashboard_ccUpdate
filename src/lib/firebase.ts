@@ -13,7 +13,7 @@ import firebaseConfig from '../../firebase-applet-config.json';
 const app = initializeApp(firebaseConfig);
 const firestoreDatabaseId =
   (firebaseConfig as { firestoreDatabaseId?: string }).firestoreDatabaseId ||
-  'ai-studio-c20f8203-bea7-4ec6-8907-53c1b1e1b572';
+  'ai-studio-dashboardcc-2b01c42d-0a5f-4dff-9f9c-2d8fcb0dc4d4';
 export const db = getFirestore(app, firestoreDatabaseId);
 export const auth = getAuth(app);
 

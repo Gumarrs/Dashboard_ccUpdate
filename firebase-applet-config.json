@@ -1,11 +1,12 @@
 {
-  "projectId": "fifth-pager-16t0w",
-  "appId": "1:326896668449:web:158e317e64d3ac61bb3860",
-  "apiKey": "AIzaSyCfA7gopbTYdKimdvrCDEd9sF_yhmHi_2I",
-  "authDomain": "fifth-pager-16t0w.firebaseapp.com",
-  "storageBucket": "fifth-pager-16t0w.firebasestorage.app",
-  "messagingSenderId": "326896668449",
+  "projectId": "gen-lang-client-0818007843",
+  "appId": "1:517127549514:web:a6c19228c52ab5738aecb3",
+  "apiKey": "AIzaSyAGh1a8Cxw4aag0XaZgNtYKdaUAQ0wlhZg",
+  "authDomain": "gen-lang-client-0818007843.firebaseapp.com",
+  "firestoreDatabaseId": "ai-studio-dashboardcc-2b01c42d-0a5f-4dff-9f9c-2d8fcb0dc4d4",
+  "storageBucket": "gen-lang-client-0818007843.firebasestorage.app",
+  "messagingSenderId": "517127549514",
   "measurementId": "",
-  "oAuthClientId": "326896668449-2mcpa93lq2lb3o5srgggdqjunhqcqg33.apps.googleusercontent.com",
+  "oAuthClientId": "517127549514-kmbu9ob7d7oogd3ftq8brmagfh58uqrb.apps.googleusercontent.com",
   "recaptchaSiteKey": ""
 }
