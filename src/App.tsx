@@ -7,7 +7,9 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  RotateCcw,
   ScrollText,
+  Wallet,
   X,
 } from 'lucide-react';
 import {
@@ -38,34 +40,61 @@ import { RecapAnalystView } from './components/RecapAnalystView';
 import { CarModuleView } from './components/CarModuleView';
 import { ArfiModuleView } from './components/ArfiModuleView';
 import { SrModuleView } from './components/SrModuleView';
+import { RtaModuleView } from './components/RtaModuleView';
+import { PacModuleView } from './components/PacModuleView';
 
-type TabKey = 'overview' | 'car' | 'arfi' | 'sr' | 'notes' | 'anomalies' | 'findings' | 'recap';
+type TabKey = 'overview' | 'car' | 'arfi' | 'sr' | 'rta' | 'pac' | 'notes' | 'anomalies' | 'findings' | 'recap';
 
 const NAV_ITEMS: Array<{ key: TabKey; label: string; icon: typeof LayoutDashboard }> = [
   { key: 'overview', label: 'Ringkasan', icon: LayoutDashboard },
   { key: 'car', label: 'CAR — Anomaly Review', icon: FileSpreadsheet },
   { key: 'arfi', label: 'ARFI — Auto Finding', icon: FileCheck2 },
   { key: 'sr', label: 'SR — Statement Report', icon: ScrollText },
+  { key: 'rta', label: 'RTA — Return Tracking', icon: RotateCcw },
+  { key: 'pac', label: 'PAC — Petty Cash', icon: Wallet },
 ];
 
 const TAB_TITLES: Record<TabKey, { breadcrumb: string; title: string }> = {
-  overview: { breadcrumb: 'VeriCost / Ringkasan', title: 'Ringkasan Cost Control' },
+  overview: {
+    breadcrumb: 'Cost Control Integration App (CIA) / Ringkasan',
+    title: 'Ringkasan Cost Control',
+  },
   car: {
-    breadcrumb: 'VeriCost / CAR — Comprehensive Anomaly Review',
+    breadcrumb: 'Cost Control Integration App (CIA) / CAR — Comprehensive Anomaly Review',
     title: 'CAR — Anomaly Checker & Critical Finding',
   },
   arfi: {
-    breadcrumb: 'VeriCost / ARFI — Auto Recap Findings Identification',
+    breadcrumb: 'Cost Control Integration App (CIA) / ARFI — Auto Recap Findings Identification',
     title: 'ARFI — Auto Recap, Highlight, Status, Lock & Quick Adjust',
   },
   sr: {
-    breadcrumb: 'VeriCost / SR — Statement Report',
+    breadcrumb: 'Cost Control Integration App (CIA) / SR — Statement Report',
     title: 'SR — Statement Cost Control Generator',
   },
-  notes: { breadcrumb: 'VeriCost / Pengecekan Surat Jalan', title: 'Pengecekan Surat Jalan' },
-  anomalies: { breadcrumb: 'VeriCost / Deteksi Anomali', title: 'Deteksi Anomali Biaya' },
-  findings: { breadcrumb: 'VeriCost / Finding Audit', title: 'Manajemen Finding Audit' },
-  recap: { breadcrumb: 'VeriCost / Recap Data Analyst', title: 'Recap & Performa Data Analyst' },
+  rta: {
+    breadcrumb: 'Cost Control Integration App (CIA) / RTA — Return Tracking Approval',
+    title: 'RTA — Return Tracking & Approval',
+  },
+  pac: {
+    breadcrumb: 'Cost Control Integration App (CIA) / PAC — Petty Cash Analytics Control',
+    title: 'PAC — Petty cash Analytics & Control',
+  },
+  notes: {
+    breadcrumb: 'Cost Control Integration App (CIA) / Pengecekan Surat Jalan',
+    title: 'Pengecekan Surat Jalan',
+  },
+  anomalies: {
+    breadcrumb: 'Cost Control Integration App (CIA) / Deteksi Anomali',
+    title: 'Deteksi Anomali Biaya',
+  },
+  findings: {
+    breadcrumb: 'Cost Control Integration App (CIA) / Finding Audit',
+    title: 'Manajemen Finding Audit',
+  },
+  recap: {
+    breadcrumb: 'Cost Control Integration App (CIA) / Recap Data Analyst',
+    title: 'Recap & Performa Data Analyst',
+  },
 };
 
 function CostControlApp() {
@@ -247,7 +276,9 @@ function CostControlApp() {
   if (!authReady) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center">
-        <p className="text-sm text-slate-500">Memuat ruang kerja VeriCost...</p>
+        <p className="text-sm text-slate-500">
+          Memuat ruang kerja Cost Control Integration App (CIA)...
+        </p>
       </div>
     );
   }
@@ -267,8 +298,8 @@ function CostControlApp() {
       {/* Desktop Sidebar (248px) */}
       <aside className="no-print hidden lg:flex lg:flex-col w-[248px] shrink-0 bg-slate-900 text-slate-200 border-r border-slate-800 sticky top-0 h-screen">
         <div className="px-6 py-5 border-b border-slate-800">
-          <span className="text-lg font-bold tracking-tight text-white font-display whitespace-nowrap">
-            VeriCost
+          <span className="block text-base font-bold tracking-tight text-white font-display leading-snug">
+            Cost Control Integration App (CIA)
           </span>
         </div>
 
@@ -326,8 +357,10 @@ function CostControlApp() {
       {mobileMenuOpen && (
         <div className="no-print fixed inset-0 z-50 lg:hidden flex">
           <div className="w-64 bg-slate-900 text-slate-200 flex flex-col h-full">
-            <div className="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
-              <span className="text-base font-bold text-white font-display">VeriCost</span>
+            <div className="px-5 py-4 border-b border-slate-800 flex items-center justify-between gap-2">
+              <span className="text-sm font-bold text-white font-display leading-snug">
+                Cost Control Integration App (CIA)
+              </span>
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}
@@ -437,6 +470,24 @@ function CostControlApp() {
 
           {activeTab === 'sr' && (
             <SrModuleView
+              workspaceToken={workspaceToken}
+              onConnectWorkspace={handleConnectWorkspace}
+              connectingWorkspace={connectingWorkspace}
+              onTokenExpired={clearWorkspaceAccessToken}
+            />
+          )}
+
+          {activeTab === 'rta' && (
+            <RtaModuleView
+              workspaceToken={workspaceToken}
+              onConnectWorkspace={handleConnectWorkspace}
+              connectingWorkspace={connectingWorkspace}
+              onTokenExpired={clearWorkspaceAccessToken}
+            />
+          )}
+
+          {activeTab === 'pac' && (
+            <PacModuleView
               workspaceToken={workspaceToken}
               onConnectWorkspace={handleConnectWorkspace}
               connectingWorkspace={connectingWorkspace}

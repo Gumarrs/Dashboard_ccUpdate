@@ -77,7 +77,7 @@ export function AuthGate() {
       <header className="w-full border-b border-slate-200 bg-white">
         <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between gap-8">
           <span className="text-lg font-bold tracking-tight text-slate-900 font-display whitespace-nowrap shrink-0">
-            VeriCost
+            Cost Control Integration App (CIA)
           </span>
           <span className="text-xs text-slate-500 whitespace-nowrap shrink-0">
             Cost Control & Audit Analytics
