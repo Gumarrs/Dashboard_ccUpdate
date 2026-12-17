@@ -1,0 +1,346 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable security primitives
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'dimz06sans@gmail.com'
+      );
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidNumber(val) {
+      return val is int || val is float;
+    }
+
+    function isValidStringList(arr, maxItems, maxItemLen) {
+      return arr is list &&
+        arr.size() <= maxItems &&
+        (arr.size() == 0 || (arr[0] is string && arr[0].size() >= 1 && arr[0].size() <= maxItemLen));
+    }
+
+    // Entity Blueprint Validators (synced with firebase-blueprint.json)
+    function isValidDeliveryNote(data) {
+      return data.keys().hasAll([
+          'ownerId', 'sjNumber', 'poNumber', 'date', 'poDate',
+          'vendor', 'project', 'itemName', 'category', 'unit',
+          'poQty', 'sjQty', 'poUnitPrice', 'sjUnitPrice',
+          'poTotal', 'sjTotal', 'varianceAmount', 'analystName',
+          'status', 'notes', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'sjNumber', 'poNumber', 'date', 'poDate',
+          'vendor', 'project', 'itemName', 'category', 'unit',
+          'poQty', 'sjQty', 'poUnitPrice', 'sjUnitPrice',
+          'poTotal', 'sjTotal', 'varianceAmount', 'analystName',
+          'status', 'notes', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        isValidString(data.sjNumber, 1, 64) &&
+        isValidString(data.poNumber, 1, 64) &&
+        isValidString(data.date, 4, 20) &&
+        isValidString(data.poDate, 4, 20) &&
+        isValidString(data.vendor, 1, 120) &&
+        isValidString(data.project, 1, 120) &&
+        isValidString(data.itemName, 1, 160) &&
+        isValidString(data.category, 1, 40) &&
+        data.category in ['Material', 'Logistik', 'Subkontraktor', 'Alat Berat', 'Consumable', 'Lainnya'] &&
+        isValidString(data.unit, 1, 24) &&
+        isValidNumber(data.poQty) && data.poQty >= 0 &&
+        isValidNumber(data.sjQty) && data.sjQty >= 0 &&
+        isValidNumber(data.poUnitPrice) && data.poUnitPrice >= 0 &&
+        isValidNumber(data.sjUnitPrice) && data.sjUnitPrice >= 0 &&
+        isValidNumber(data.poTotal) && data.poTotal >= 0 &&
+        isValidNumber(data.sjTotal) && data.sjTotal >= 0 &&
+        isValidNumber(data.varianceAmount) &&
+        isValidString(data.analystName, 1, 80) &&
+        isValidString(data.status, 1, 20) &&
+        data.status in ['Perlu Cek', 'Sesuai', 'Anomali', 'Ditolak'] &&
+        isValidString(data.notes, 0, 1000) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAnomaly(data) {
+      return data.keys().hasAll([
+          'ownerId', 'deliveryNoteId', 'sjNumber', 'vendor', 'project',
+          'anomalyType', 'severity', 'financialImpact', 'description',
+          'recommendation', 'source', 'status', 'analystName',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'deliveryNoteId', 'sjNumber', 'vendor', 'project',
+          'anomalyType', 'severity', 'financialImpact', 'description',
+          'recommendation', 'source', 'status', 'analystName',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        isValidId(data.deliveryNoteId) &&
+        isValidString(data.sjNumber, 1, 64) &&
+        isValidString(data.vendor, 1, 120) &&
+        isValidString(data.project, 1, 120) &&
+        isValidString(data.anomalyType, 1, 40) &&
+        data.anomalyType in [
+          'Selisih Kuantitas',
+          'Lonjakan Harga',
+          'Duplikasi Surat Jalan',
+          'Anomali Tanggal',
+          'Overbudget Biaya',
+          'Dokumen Tidak Lengkap'
+        ] &&
+        isValidString(data.severity, 1, 16) &&
+        data.severity in ['Tinggi', 'Sedang', 'Rendah'] &&
+        isValidNumber(data.financialImpact) && data.financialImpact >= 0 &&
+        isValidString(data.description, 1, 1000) &&
+        isValidString(data.recommendation, 1, 1000) &&
+        isValidString(data.source, 1, 24) &&
+        data.source in ['Aturan Sistem', 'Analisa AI'] &&
+        isValidString(data.status, 1, 20) &&
+        data.status in ['Terdeteksi', 'Ditinjau', 'Eskalasi', 'Diabaikan'] &&
+        isValidString(data.analystName, 1, 80) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFinding(data) {
+      return data.keys().hasAll([
+          'ownerId', 'findingCode', 'deliveryNoteId', 'sjNumber', 'title',
+          'vendor', 'project', 'severity', 'financialImpact', 'savedAmount',
+          'rootCause', 'actionPlan', 'analystName', 'dueDate', 'status',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'findingCode', 'deliveryNoteId', 'sjNumber', 'title',
+          'vendor', 'project', 'severity', 'financialImpact', 'savedAmount',
+          'rootCause', 'actionPlan', 'analystName', 'dueDate', 'status',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        isValidString(data.findingCode, 1, 32) &&
+        isValidId(data.deliveryNoteId) &&
+        isValidString(data.sjNumber, 1, 64) &&
+        isValidString(data.title, 1, 180) &&
+        isValidString(data.vendor, 1, 120) &&
+        isValidString(data.project, 1, 120) &&
+        isValidString(data.severity, 1, 16) &&
+        data.severity in ['Kritis', 'Mayor', 'Minor'] &&
+        isValidNumber(data.financialImpact) && data.financialImpact >= 0 &&
+        isValidNumber(data.savedAmount) && data.savedAmount >= 0 &&
+        isValidString(data.rootCause, 1, 1000) &&
+        isValidString(data.actionPlan, 1, 1000) &&
+        isValidString(data.analystName, 1, 80) &&
+        isValidString(data.dueDate, 4, 20) &&
+        isValidString(data.status, 1, 24) &&
+        data.status in ['Terbuka', 'Investigasi', 'Verifikasi Vendor', 'Selesai'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAnalystRecap(data) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'periodLabel', 'analystScope',
+          'totalNotes', 'anomalyCount', 'findingCount',
+          'totalPoValue', 'totalSjValue', 'totalVariance', 'totalSaved',
+          'executiveSummary', 'keyRisks', 'recommendations',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'title', 'periodLabel', 'analystScope',
+          'totalNotes', 'anomalyCount', 'findingCount',
+          'totalPoValue', 'totalSjValue', 'totalVariance', 'totalSaved',
+          'executiveSummary', 'keyRisks', 'recommendations',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        isValidString(data.title, 1, 180) &&
+        isValidString(data.periodLabel, 1, 80) &&
+        isValidString(data.analystScope, 1, 80) &&
+        isValidNumber(data.totalNotes) && data.totalNotes >= 0 &&
+        isValidNumber(data.anomalyCount) && data.anomalyCount >= 0 &&
+        isValidNumber(data.findingCount) && data.findingCount >= 0 &&
+        isValidNumber(data.totalPoValue) && data.totalPoValue >= 0 &&
+        isValidNumber(data.totalSjValue) && data.totalSjValue >= 0 &&
+        isValidNumber(data.totalVariance) &&
+        isValidNumber(data.totalSaved) && data.totalSaved >= 0 &&
+        isValidString(data.executiveSummary, 1, 4000) &&
+        isValidStringList(data.keyRisks, 8, 500) &&
+        isValidStringList(data.recommendations, 8, 500) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Admins collection (read own record only, never client-writable)
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && request.auth.uid == adminId;
+      allow list, create, update, delete: if false;
+    }
+
+    // 1. Delivery Notes (Surat Jalan)
+    match /deliveryNotes/{noteId} {
+      allow get: if isSignedIn() && isValidId(noteId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isVerified() &&
+        isValidId(noteId) &&
+        isValidDeliveryNote(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerified() &&
+        isValidId(noteId) &&
+        isValidDeliveryNote(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            existing().ownerId == request.auth.uid &&
+            existing().status != 'Ditolak' && (
+              // Action: Update verification status & notes
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'updatedAt']) ||
+              // Action: Edit full delivery note details
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'sjNumber', 'poNumber', 'date', 'poDate', 'vendor', 'project',
+                'itemName', 'category', 'unit', 'poQty', 'sjQty',
+                'poUnitPrice', 'sjUnitPrice', 'poTotal', 'sjTotal',
+                'varianceAmount', 'analystName', 'status', 'notes', 'updatedAt'
+              ])
+            )
+          )
+        );
+
+      allow delete: if isVerified() && isValidId(noteId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // 2. Anomalies (Deteksi Anomali)
+    match /anomalies/{anomalyId} {
+      allow get: if isSignedIn() && isValidId(anomalyId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isVerified() &&
+        isValidId(anomalyId) &&
+        isValidAnomaly(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/deliveryNotes/$(incoming().deliveryNoteId)) &&
+        get(/databases/$(database)/documents/deliveryNotes/$(incoming().deliveryNoteId)).data.ownerId == request.auth.uid;
+
+      allow update: if isVerified() &&
+        isValidId(anomalyId) &&
+        isValidAnomaly(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().deliveryNoteId == existing().deliveryNoteId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            existing().ownerId == request.auth.uid &&
+            !(existing().status in ['Eskalasi', 'Diabaikan']) && (
+              // Action: Review or resolve anomaly status
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) ||
+              // Action: Refine anomaly severity / recommendation
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'severity', 'recommendation', 'updatedAt'])
+            )
+          )
+        );
+
+      allow delete: if isVerified() && isValidId(anomalyId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // 3. Audit Findings (Temuan Audit)
+    match /findings/{findingId} {
+      allow get: if isSignedIn() && isValidId(findingId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isVerified() &&
+        isValidId(findingId) &&
+        isValidFinding(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/deliveryNotes/$(incoming().deliveryNoteId)) &&
+        get(/databases/$(database)/documents/deliveryNotes/$(incoming().deliveryNoteId)).data.ownerId == request.auth.uid;
+
+      allow update: if isVerified() &&
+        isValidId(findingId) &&
+        isValidFinding(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().deliveryNoteId == existing().deliveryNoteId &&
+        incoming().findingCode == existing().findingCode &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            existing().ownerId == request.auth.uid &&
+            existing().status != 'Selesai' && (
+              // Action: Progress finding workflow & record cost saving
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'savedAmount', 'updatedAt']) ||
+              // Action: Edit full finding audit details
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'title', 'severity', 'financialImpact', 'savedAmount',
+                'rootCause', 'actionPlan', 'analystName', 'dueDate', 'status', 'updatedAt'
+              ])
+            )
+          )
+        );
+
+      allow delete: if isVerified() && isValidId(findingId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // 4. Analyst Recaps (Rekap Data Analyst)
+    match /analystRecaps/{recapId} {
+      allow get: if isSignedIn() && isValidId(recapId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isVerified() &&
+        isValidId(recapId) &&
+        isValidAnalystRecap(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerified() &&
+        isValidId(recapId) &&
+        isValidAnalystRecap(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            existing().ownerId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'executiveSummary', 'keyRisks', 'recommendations', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isVerified() && isValidId(recapId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+  }
+}

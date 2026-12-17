@@ -1,0 +1,6 @@
+{
+  "name": "VeriCost — Cost Control & Audit Analyst",
+  "description": "Aplikasi cost control untuk pemeriksaan surat jalan, deteksi anomali biaya, pengelolaan temuan audit (finding), dan rekapitulasi performa data analyst berbasis AI.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

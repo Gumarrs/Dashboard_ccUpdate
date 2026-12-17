@@ -1,0 +1,444 @@
+{
+  "entities": {
+    "DeliveryNote": {
+      "title": "DeliveryNote",
+      "description": "Surat Jalan (Delivery Note) record compared against Purchase Order for cost control audit.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sjNumber": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "poNumber": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "date": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 20
+        },
+        "poDate": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 20
+        },
+        "vendor": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "project": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "itemName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Material", "Logistik", "Subkontraktor", "Alat Berat", "Consumable", "Lainnya"]
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "poQty": {
+          "type": "number"
+        },
+        "sjQty": {
+          "type": "number"
+        },
+        "poUnitPrice": {
+          "type": "number"
+        },
+        "sjUnitPrice": {
+          "type": "number"
+        },
+        "poTotal": {
+          "type": "number"
+        },
+        "sjTotal": {
+          "type": "number"
+        },
+        "varianceAmount": {
+          "type": "number"
+        },
+        "analystName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Perlu Cek", "Sesuai", "Anomali", "Ditolak"]
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "sjNumber",
+        "poNumber",
+        "date",
+        "poDate",
+        "vendor",
+        "project",
+        "itemName",
+        "category",
+        "unit",
+        "poQty",
+        "sjQty",
+        "poUnitPrice",
+        "sjUnitPrice",
+        "poTotal",
+        "sjTotal",
+        "varianceAmount",
+        "analystName",
+        "status",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Anomaly": {
+      "title": "Anomaly",
+      "description": "Detected cost or document anomaly linked to a specific DeliveryNote.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "deliveryNoteId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sjNumber": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "vendor": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "project": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "anomalyType": {
+          "type": "string",
+          "enum": [
+            "Selisih Kuantitas",
+            "Lonjakan Harga",
+            "Duplikasi Surat Jalan",
+            "Anomali Tanggal",
+            "Overbudget Biaya",
+            "Dokumen Tidak Lengkap"
+          ]
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["Tinggi", "Sedang", "Rendah"]
+        },
+        "financialImpact": {
+          "type": "number"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "recommendation": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "source": {
+          "type": "string",
+          "enum": ["Aturan Sistem", "Analisa AI"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Terdeteksi", "Ditinjau", "Eskalasi", "Diabaikan"]
+        },
+        "analystName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "deliveryNoteId",
+        "sjNumber",
+        "vendor",
+        "project",
+        "anomalyType",
+        "severity",
+        "financialImpact",
+        "description",
+        "recommendation",
+        "source",
+        "status",
+        "analystName",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Finding": {
+      "title": "Finding",
+      "description": "Formal cost control audit finding escalated from anomalies or manual audit review.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "findingCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "deliveryNoteId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sjNumber": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "vendor": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "project": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["Kritis", "Mayor", "Minor"]
+        },
+        "financialImpact": {
+          "type": "number"
+        },
+        "savedAmount": {
+          "type": "number"
+        },
+        "rootCause": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "actionPlan": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "analystName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "dueDate": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 20
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Terbuka", "Investigasi", "Verifikasi Vendor", "Selesai"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "findingCode",
+        "deliveryNoteId",
+        "sjNumber",
+        "title",
+        "vendor",
+        "project",
+        "severity",
+        "financialImpact",
+        "savedAmount",
+        "rootCause",
+        "actionPlan",
+        "analystName",
+        "dueDate",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AnalystRecap": {
+      "title": "AnalystRecap",
+      "description": "Saved executive cost control & analyst performance recap report.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "periodLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "analystScope": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "totalNotes": {
+          "type": "number"
+        },
+        "anomalyCount": {
+          "type": "number"
+        },
+        "findingCount": {
+          "type": "number"
+        },
+        "totalPoValue": {
+          "type": "number"
+        },
+        "totalSjValue": {
+          "type": "number"
+        },
+        "totalVariance": {
+          "type": "number"
+        },
+        "totalSaved": {
+          "type": "number"
+        },
+        "executiveSummary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        },
+        "keyRisks": {
+          "type": "array"
+        },
+        "recommendations": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "periodLabel",
+        "analystScope",
+        "totalNotes",
+        "anomalyCount",
+        "findingCount",
+        "totalPoValue",
+        "totalSjValue",
+        "totalVariance",
+        "totalSaved",
+        "executiveSummary",
+        "keyRisks",
+        "recommendations",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/deliveryNotes/{noteId}": {
+      "schema": {
+        "$ref": "#/entities/DeliveryNote"
+      },
+      "description": "Owner-scoped delivery notes (Surat Jalan) checked against PO data."
+    },
+    "/anomalies/{anomalyId}": {
+      "schema": {
+        "$ref": "#/entities/Anomaly"
+      },
+      "description": "Owner-scoped anomalies linked to an existing DeliveryNote."
+    },
+    "/findings/{findingId}": {
+      "schema": {
+        "$ref": "#/entities/Finding"
+      },
+      "description": "Owner-scoped formal audit findings linked to an existing DeliveryNote."
+    },
+    "/analystRecaps/{recapId}": {
+      "schema": {
+        "$ref": "#/entities/AnalystRecap"
+      },
+      "description": "Owner-scoped saved cost control & data analyst recap reports."
+    }
+  }
+}
