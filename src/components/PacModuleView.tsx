@@ -52,6 +52,7 @@ interface PacModuleViewProps {
   onConnectWorkspace: () => Promise<void>;
   connectingWorkspace: boolean;
   onTokenExpired: () => void;
+  isActive?: boolean;
 }
 
 type PresetKey = 'all' | 'q1' | 'q2' | 'q3' | 'q4' | 'custom';
@@ -79,6 +80,7 @@ export function PacModuleView({
   onConnectWorkspace,
   connectingWorkspace,
   onTokenExpired,
+  isActive = true,
 }: PacModuleViewProps) {
   const [folderId, setFolderId] = useState(loadFolderId);
   const [folderSettingsOpen, setFolderSettingsOpen] = useState(false);
@@ -143,14 +145,15 @@ export function PacModuleView({
   }, [workspaceToken, loadStores]);
 
   useEffect(() => {
+    if (!isActive || modalCardIdx === null) return;
     function onKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape' && modalCardIdx !== null) {
+      if (e.key === 'Escape') {
         setModalCardIdx(null);
       }
     }
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [modalCardIdx]);
+  }, [isActive, modalCardIdx]);
 
   const currentFilter = useMemo<PacFilterInput>(() => {
     if (preset === 'all') return { mode: 'all' };

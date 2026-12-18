@@ -34,6 +34,7 @@ interface RtaModuleViewProps {
   onConnectWorkspace: () => Promise<void>;
   connectingWorkspace: boolean;
   onTokenExpired: () => void;
+  isActive?: boolean;
 }
 
 const SHEET_ID_STORAGE_KEY = 'cia_rta_sheet_id';
@@ -325,6 +326,7 @@ export function RtaModuleView({
   onConnectWorkspace,
   connectingWorkspace,
   onTokenExpired,
+  isActive = true,
 }: RtaModuleViewProps) {
   const [sheetId, setSheetId] = useState(() =>
     loadStorageString(SHEET_ID_STORAGE_KEY, RTA_DEFAULT_SHEET_ID)
@@ -673,7 +675,7 @@ export function RtaModuleView({
 
   // Global keyboard shortcuts matching Index.html
   useEffect(() => {
-    if (!workspaceToken) return;
+    if (!isActive || !workspaceToken) return;
     function onKeyDown(e: KeyboardEvent) {
       const activeEl = document.activeElement as HTMLElement | null;
       const typing = activeEl ? /^(INPUT|SELECT|TEXTAREA)$/.test(activeEl.tagName) : false;
@@ -709,7 +711,7 @@ export function RtaModuleView({
     }
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [workspaceToken, lightboxOpen, mobileDetailOpen, moveSelection, stepImage]);
+  }, [isActive, workspaceToken, lightboxOpen, mobileDetailOpen, moveSelection, stepImage]);
 
   function resetAllFilters() {
     setSearchQ('');

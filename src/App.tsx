@@ -46,7 +46,7 @@ import { PacModuleView } from './components/PacModuleView';
 type TabKey = 'overview' | 'car' | 'arfi' | 'sr' | 'rta' | 'pac' | 'notes' | 'anomalies' | 'findings' | 'recap';
 
 const NAV_ITEMS: Array<{ key: TabKey; label: string; icon: typeof LayoutDashboard }> = [
-  { key: 'overview', label: 'Ringkasan', icon: LayoutDashboard },
+  { key: 'overview', label: 'Welcome', icon: LayoutDashboard },
   { key: 'car', label: 'CAR — Anomaly Review', icon: FileSpreadsheet },
   { key: 'arfi', label: 'ARFI — Auto Finding', icon: FileCheck2 },
   { key: 'sr', label: 'SR — Statement Report', icon: ScrollText },
@@ -56,8 +56,8 @@ const NAV_ITEMS: Array<{ key: TabKey; label: string; icon: typeof LayoutDashboar
 
 const TAB_TITLES: Record<TabKey, { breadcrumb: string; title: string }> = {
   overview: {
-    breadcrumb: 'Cost Control Integration App (CIA) / Ringkasan',
-    title: 'Ringkasan Cost Control',
+    breadcrumb: 'Cost Control Integration App (CIA) / Welcome',
+    title: 'Welcome Cost Control Team',
   },
   car: {
     breadcrumb: 'Cost Control Integration App (CIA) / CAR — Comprehensive Anomaly Review',
@@ -101,8 +101,19 @@ function CostControlApp() {
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
 
-  const [activeTab, setActiveTab] = useState<TabKey>('sr');
+  const [activeTab, setActiveTab] = useState<TabKey>('overview');
+  const [visitedTabs, setVisitedTabs] = useState<Set<TabKey>>(() => new Set(['overview']));
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  function navigateToTab(tab: TabKey) {
+    setActiveTab(tab);
+    setVisitedTabs((prev) => {
+      if (prev.has(tab)) return prev;
+      const next = new Set(prev);
+      next.add(tab);
+      return next;
+    });
+  }
 
   const [workspaceToken, setWorkspaceToken] = useState<string | null>(() =>
     getWorkspaceAccessToken()
@@ -257,20 +268,20 @@ function CostControlApp() {
   }
 
   function handleQuickNewNote() {
-    setActiveTab('notes');
+    navigateToTab('notes');
     setOpenNewNoteTrigger((n) => n + 1);
   }
 
   function handleEscalateAnomaly(anomaly: Anomaly) {
     setPrefillFindingNote(null);
     setPrefillFindingAnomaly(anomaly);
-    setActiveTab('findings');
+    navigateToTab('findings');
   }
 
   function handleCreateFindingFromNote(note: DeliveryNote) {
     setPrefillFindingAnomaly(null);
     setPrefillFindingNote(note);
-    setActiveTab('findings');
+    navigateToTab('findings');
   }
 
   if (!authReady) {
@@ -318,7 +329,7 @@ function CostControlApp() {
               <button
                 key={item.key}
                 type="button"
-                onClick={() => setActiveTab(item.key)}
+                onClick={() => navigateToTab(item.key)}
                 className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 text-sm font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${
                   active
                     ? 'bg-slate-800 text-white'
@@ -378,7 +389,7 @@ function CostControlApp() {
                     key={item.key}
                     type="button"
                     onClick={() => {
-                      setActiveTab(item.key);
+                      navigateToTab(item.key);
                       setMobileMenuOpen(false);
                     }}
                     className={`w-full flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-md ${
@@ -436,107 +447,127 @@ function CostControlApp() {
         </header>
 
         <main className="flex-1 px-4 sm:px-8 py-6 max-w-[1440px] w-full mx-auto">
-          {activeTab === 'overview' && (
-            <OverviewDashboard
-              notes={notes}
-              anomalies={anomalies}
-              findings={findings}
-              loading={loadingData}
-              seeding={seeding}
-              onLoadSimulation={handleLoadSimulation}
-              onNavigate={setActiveTab}
-              onOpenNewNote={handleQuickNewNote}
-            />
+          {visitedTabs.has('overview') && (
+            <div className={activeTab === 'overview' ? '' : 'hidden no-print'}>
+              <OverviewDashboard
+                userName={defaultAnalyst}
+                workspaceConnected={Boolean(workspaceToken)}
+                connectingWorkspace={connectingWorkspace}
+                onConnectWorkspace={handleConnectWorkspace}
+                onNavigate={navigateToTab}
+              />
+            </div>
           )}
 
-          {activeTab === 'car' && (
-            <CarModuleView
-              workspaceToken={workspaceToken}
-              onConnectWorkspace={handleConnectWorkspace}
-              connectingWorkspace={connectingWorkspace}
-              onTokenExpired={clearWorkspaceAccessToken}
-            />
+          {visitedTabs.has('car') && (
+            <div className={activeTab === 'car' ? '' : 'hidden no-print'}>
+              <CarModuleView
+                workspaceToken={workspaceToken}
+                onConnectWorkspace={handleConnectWorkspace}
+                connectingWorkspace={connectingWorkspace}
+                onTokenExpired={clearWorkspaceAccessToken}
+              />
+            </div>
           )}
 
-          {activeTab === 'arfi' && (
-            <ArfiModuleView
-              workspaceToken={workspaceToken}
-              userEmail={user.email}
-              onConnectWorkspace={handleConnectWorkspace}
-              connectingWorkspace={connectingWorkspace}
-              onTokenExpired={clearWorkspaceAccessToken}
-            />
+          {visitedTabs.has('arfi') && (
+            <div className={activeTab === 'arfi' ? '' : 'hidden no-print'}>
+              <ArfiModuleView
+                workspaceToken={workspaceToken}
+                userEmail={user.email}
+                onConnectWorkspace={handleConnectWorkspace}
+                connectingWorkspace={connectingWorkspace}
+                onTokenExpired={clearWorkspaceAccessToken}
+                isActive={activeTab === 'arfi'}
+              />
+            </div>
           )}
 
-          {activeTab === 'sr' && (
-            <SrModuleView
-              workspaceToken={workspaceToken}
-              onConnectWorkspace={handleConnectWorkspace}
-              connectingWorkspace={connectingWorkspace}
-              onTokenExpired={clearWorkspaceAccessToken}
-            />
+          {visitedTabs.has('sr') && (
+            <div className={activeTab === 'sr' ? '' : 'hidden no-print'}>
+              <SrModuleView
+                workspaceToken={workspaceToken}
+                onConnectWorkspace={handleConnectWorkspace}
+                connectingWorkspace={connectingWorkspace}
+                onTokenExpired={clearWorkspaceAccessToken}
+              />
+            </div>
           )}
 
-          {activeTab === 'rta' && (
-            <RtaModuleView
-              workspaceToken={workspaceToken}
-              onConnectWorkspace={handleConnectWorkspace}
-              connectingWorkspace={connectingWorkspace}
-              onTokenExpired={clearWorkspaceAccessToken}
-            />
+          {visitedTabs.has('rta') && (
+            <div className={activeTab === 'rta' ? '' : 'hidden no-print'}>
+              <RtaModuleView
+                workspaceToken={workspaceToken}
+                onConnectWorkspace={handleConnectWorkspace}
+                connectingWorkspace={connectingWorkspace}
+                onTokenExpired={clearWorkspaceAccessToken}
+                isActive={activeTab === 'rta'}
+              />
+            </div>
           )}
 
-          {activeTab === 'pac' && (
-            <PacModuleView
-              workspaceToken={workspaceToken}
-              onConnectWorkspace={handleConnectWorkspace}
-              connectingWorkspace={connectingWorkspace}
-              onTokenExpired={clearWorkspaceAccessToken}
-            />
+          {visitedTabs.has('pac') && (
+            <div className={activeTab === 'pac' ? '' : 'hidden no-print'}>
+              <PacModuleView
+                workspaceToken={workspaceToken}
+                onConnectWorkspace={handleConnectWorkspace}
+                connectingWorkspace={connectingWorkspace}
+                onTokenExpired={clearWorkspaceAccessToken}
+                isActive={activeTab === 'pac'}
+              />
+            </div>
           )}
 
-          {activeTab === 'notes' && (
-            <DeliveryNotesView
-              ownerId={uid}
-              defaultAnalyst={defaultAnalyst}
-              notes={notes}
-              externalOpenFormTrigger={openNewNoteTrigger}
-              onCreateFindingFromNote={handleCreateFindingFromNote}
-            />
+          {visitedTabs.has('notes') && (
+            <div className={activeTab === 'notes' ? '' : 'hidden no-print'}>
+              <DeliveryNotesView
+                ownerId={uid}
+                defaultAnalyst={defaultAnalyst}
+                notes={notes}
+                externalOpenFormTrigger={openNewNoteTrigger}
+                onCreateFindingFromNote={handleCreateFindingFromNote}
+              />
+            </div>
           )}
 
-          {activeTab === 'anomalies' && (
-            <AnomaliesView
-              ownerId={uid}
-              notes={notes}
-              anomalies={anomalies}
-              onEscalateToFinding={handleEscalateAnomaly}
-            />
+          {visitedTabs.has('anomalies') && (
+            <div className={activeTab === 'anomalies' ? '' : 'hidden no-print'}>
+              <AnomaliesView
+                ownerId={uid}
+                notes={notes}
+                anomalies={anomalies}
+                onEscalateToFinding={handleEscalateAnomaly}
+              />
+            </div>
           )}
 
-          {activeTab === 'findings' && (
-            <FindingsView
-              ownerId={uid}
-              defaultAnalyst={defaultAnalyst}
-              notes={notes}
-              findings={findings}
-              prefillFromAnomaly={prefillFindingAnomaly}
-              prefillFromNote={prefillFindingNote}
-              onClearPrefill={() => {
-                setPrefillFindingAnomaly(null);
-                setPrefillFindingNote(null);
-              }}
-            />
+          {visitedTabs.has('findings') && (
+            <div className={activeTab === 'findings' ? '' : 'hidden no-print'}>
+              <FindingsView
+                ownerId={uid}
+                defaultAnalyst={defaultAnalyst}
+                notes={notes}
+                findings={findings}
+                prefillFromAnomaly={prefillFindingAnomaly}
+                prefillFromNote={prefillFindingNote}
+                onClearPrefill={() => {
+                  setPrefillFindingAnomaly(null);
+                  setPrefillFindingNote(null);
+                }}
+              />
+            </div>
           )}
 
-          {activeTab === 'recap' && (
-            <RecapAnalystView
-              ownerId={uid}
-              notes={notes}
-              anomalies={anomalies}
-              findings={findings}
-              recaps={recaps}
-            />
+          {visitedTabs.has('recap') && (
+            <div className={activeTab === 'recap' ? '' : 'hidden no-print'}>
+              <RecapAnalystView
+                ownerId={uid}
+                notes={notes}
+                anomalies={anomalies}
+                findings={findings}
+                recaps={recaps}
+              />
+            </div>
           )}
         </main>
       </div>

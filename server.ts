@@ -304,6 +304,63 @@ Buatlah:
   }
 });
 
+// 4. Upload screenshot evidence to Imgur using server-side Client-ID
+app.post('/api/imgur/upload', async (req, res) => {
+  try {
+    const clientId = process.env.IMGUR_CLIENT_ID?.trim();
+    if (!clientId) {
+      res.status(503).json({
+        error:
+          'IMGUR_CLIENT_ID belum dikonfigurasi pada server (Settings > Secrets). Anda tetap bisa menempel link Imgur secara manual.',
+      });
+      return;
+    }
+
+    const { imageBase64 } = req.body ?? {};
+    if (!imageBase64 || typeof imageBase64 !== 'string') {
+      res.status(400).json({ error: 'Data gambar screenshot tidak ditemukan.' });
+      return;
+    }
+
+    const cleanBase64 = imageBase64.includes(',') ? imageBase64.split(',')[1] : imageBase64;
+    if (!cleanBase64 || cleanBase64.length > 14_000_000) {
+      res.status(400).json({ error: 'Ukuran gambar melebihi batas maksimal (~10 MB).' });
+      return;
+    }
+
+    const form = new URLSearchParams();
+    form.set('image', cleanBase64);
+    form.set('type', 'base64');
+
+    const imgurRes = await fetch('https://api.imgur.com/3/image', {
+      method: 'POST',
+      headers: {
+        Authorization: `Client-ID ${clientId}`,
+      },
+      body: form,
+    });
+
+    const payload = (await imgurRes.json().catch(() => ({}))) as {
+      success?: boolean;
+      data?: { link?: string; error?: string };
+    };
+
+    if (!imgurRes.ok || !payload.success || !payload.data?.link) {
+      const detail =
+        typeof payload.data?.error === 'string'
+          ? payload.data.error
+          : `Upload ke Imgur gagal (HTTP ${imgurRes.status}).`;
+      res.status(imgurRes.status >= 400 ? imgurRes.status : 502).json({ error: detail });
+      return;
+    }
+
+    res.json({ url: payload.data.link });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Gagal menghubungi layanan Imgur.';
+    res.status(500).json({ error: msg });
+  }
+});
+
 async function startServer() {
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');

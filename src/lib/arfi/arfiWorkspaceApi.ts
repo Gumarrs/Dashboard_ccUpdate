@@ -2345,6 +2345,7 @@ export async function executeArfiQuickAdjust(
     status: string;
     followUp: string;
     targetSheet: ArfiTargetSheet;
+    evidenceUrl?: string;
     imageBase64?: string;
     autoMarkStoreSheet: boolean;
   }
@@ -2363,6 +2364,7 @@ export async function executeArfiQuickAdjust(
     status,
     followUp,
     targetSheet,
+    evidenceUrl: rawEvidenceUrl,
     imageBase64,
     autoMarkStoreSheet,
   } = params;
@@ -2412,9 +2414,23 @@ export async function executeArfiQuickAdjust(
   const sheetId = sheetMeta.properties!.sheetId!;
   const maxRows = sheetMeta.properties?.gridProperties?.rowCount || 1000;
 
-  // 1. Upload screenshot evidence if pasted
+  // 1. Resolve Imgur evidence link (or legacy image upload fallback)
   let evidenceUrl = '';
-  if (imageBase64) {
+  if (rawEvidenceUrl && rawEvidenceUrl.trim()) {
+    const trimmed = rawEvidenceUrl.trim();
+    const normalized = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+    let parsed: URL;
+    try {
+      parsed = new URL(normalized);
+    } catch {
+      throw new Error('Link Evidence Imgur tidak valid.');
+    }
+    const host = parsed.hostname.toLowerCase();
+    if (!(host === 'imgur.com' || host.endsWith('.imgur.com')) || !parsed.pathname || parsed.pathname === '/') {
+      throw new Error('Evidence harus berupa link Imgur yang valid (contoh: https://imgur.com/...).');
+    }
+    evidenceUrl = parsed.toString();
+  } else if (imageBase64) {
     const safeItem = item.replace(/[^a-zA-Z0-9]+/g, '_');
     const fileName = `Adjust_${store}_${safeItem}_Tgl${dataDate}.png`;
     evidenceUrl = await uploadQuickAdjustEvidence(accessToken, imageBase64, fileName);

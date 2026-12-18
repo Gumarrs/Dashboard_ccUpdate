@@ -12,6 +12,7 @@ import {
   FolderOpen,
   Highlighter,
   ImagePlus,
+  Link2,
   Loader2,
   Lock,
   RefreshCw,
@@ -52,6 +53,7 @@ interface ArfiModuleViewProps {
   onConnectWorkspace: () => Promise<void>;
   connectingWorkspace: boolean;
   onTokenExpired: () => void;
+  isActive?: boolean;
 }
 
 const DATA_ROOT_STORAGE_KEY = 'vericost_arfi_data_root_id';
@@ -64,6 +66,43 @@ const ARFI_TABS: Array<{ key: ArfiTabKey; idx: string; label: string }> = [
   { key: 'LOCK', idx: '04', label: 'Auto Lock' },
   { key: 'ADJUST', idx: '05', label: 'Quick Adjust' },
 ];
+
+function validateImgurUrl(raw: string): {
+  valid: boolean;
+  normalized: string;
+  error?: string;
+  isDirectImage: boolean;
+} {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return { valid: false, normalized: '', error: 'Link Imgur Evidence wajib diisi.', isDirectImage: false };
+  }
+  const withProto = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  try {
+    const parsed = new URL(withProto);
+    const host = parsed.hostname.toLowerCase();
+    const isImgurHost = host === 'imgur.com' || host.endsWith('.imgur.com');
+    const hasPath = Boolean(parsed.pathname && parsed.pathname !== '/');
+    if (!isImgurHost || !hasPath) {
+      return {
+        valid: false,
+        normalized: withProto,
+        error: 'Evidence harus berupa link Imgur yang valid (contoh: https://imgur.com/... atau https://i.imgur.com/...).',
+        isDirectImage: false,
+      };
+    }
+    const isDirectImage =
+      host === 'i.imgur.com' && /\.(png|jpe?g|gif|webp)$/i.test(parsed.pathname);
+    return { valid: true, normalized: parsed.toString(), isDirectImage };
+  } catch {
+    return {
+      valid: false,
+      normalized: withProto,
+      error: 'Format URL tidak valid. Masukkan link Imgur seperti https://imgur.com/...',
+      isDirectImage: false,
+    };
+  }
+}
 
 const MODE_OPTIONS: Array<{ value: ArfiTargetMode; title: string; desc: string }> = [
   {
@@ -258,6 +297,7 @@ export function ArfiModuleView({
   onConnectWorkspace,
   connectingWorkspace,
   onTokenExpired,
+  isActive = true,
 }: ArfiModuleViewProps) {
   const [activeTab, setActiveTab] = useState<ArfiTabKey>('RECAP');
 
@@ -314,9 +354,12 @@ export function ArfiModuleView({
   const [adjItem, setAdjItem] = useState('');
   const [adjStatus, setAdjStatus] = useState('Clear');
   const [adjFollowUp, setAdjFollowUp] = useState('Adjusment');
-  const [adjImageBase64, setAdjImageBase64] = useState('');
+  const [adjImgurUrl, setAdjImgurUrl] = useState('');
+  const [adjImgPreviewFailed, setAdjImgPreviewFailed] = useState(false);
+  const [uploadingImgur, setUploadingImgur] = useState(false);
+  const [imgurUploadError, setImgurUploadError] = useState<string | null>(null);
   const [adjMarkStore, setAdjMarkStore] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const imgurFileInputRef = useRef<HTMLInputElement>(null);
 
   // Execution, confirmation & result modal state
   const [pendingConfirm, setPendingConfirm] = useState<PendingConfirmation | null>(null);
@@ -434,9 +477,31 @@ export function ArfiModuleView({
     }
   }, [workspaceToken, loadPeriodOptions]);
 
-  // Global Ctrl+V screenshot paste handler while on Quick Adjust tab
+  const uploadScreenshotToImgur = useCallback(async (base64DataUrl: string) => {
+    setUploadingImgur(true);
+    setImgurUploadError(null);
+    try {
+      const res = await fetch('/api/imgur/upload', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ imageBase64: base64DataUrl }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { url?: string; error?: string };
+      if (!res.ok || !data.url) {
+        throw new Error(data.error || `Gagal mengunggah ke Imgur (HTTP ${res.status}).`);
+      }
+      setAdjImgurUrl(data.url);
+      setAdjImgPreviewFailed(false);
+    } catch (err) {
+      setImgurUploadError(err instanceof Error ? err.message : 'Gagal mengunggah gambar ke Imgur.');
+    } finally {
+      setUploadingImgur(false);
+    }
+  }, []);
+
+  // Global Ctrl+V image paste handler while Quick Adjust tab is active
   useEffect(() => {
-    if (activeTab !== 'ADJUST') return;
+    if (!isActive || activeTab !== 'ADJUST') return;
     const onPaste = (e: ClipboardEvent) => {
       const items = e.clipboardData?.items;
       if (!items) return;
@@ -447,7 +512,7 @@ export function ArfiModuleView({
           const reader = new FileReader();
           reader.onload = (ev) => {
             if (typeof ev.target?.result === 'string') {
-              setAdjImageBase64(ev.target.result);
+              void uploadScreenshotToImgur(ev.target.result);
             }
           };
           reader.readAsDataURL(file);
@@ -458,7 +523,7 @@ export function ArfiModuleView({
     };
     document.addEventListener('paste', onPaste);
     return () => document.removeEventListener('paste', onPaste);
-  }, [activeTab]);
+  }, [isActive, activeTab, uploadScreenshotToImgur]);
 
   function handleSaveFolderIds() {
     const clean = (raw: string, fallback: string) => {
@@ -794,6 +859,12 @@ export function ArfiModuleView({
       return;
     }
 
+    const imgurCheck = validateImgurUrl(adjImgurUrl);
+    if (!imgurCheck.valid) {
+      setActionError(imgurCheck.error || 'Link Imgur Evidence tidak valid.');
+      return;
+    }
+
     const regionLabel =
       adjTargetSheet !== 'AUTO'
         ? adjTargetSheet
@@ -804,10 +875,8 @@ export function ArfiModuleView({
       `Tgl Data: ${dDate} · Tgl Konfirmasi: ${dConfirm}`,
       `Sheet & Klasifikasi: ${sheetVal} — ${klasVal}`,
       `Item: ${itemVal} (${adjStatus} / ${adjFollowUp})`,
+      `Evidence Link Imgur: ${imgurCheck.normalized} (ditulis ke kolom J)`,
     ];
-    if (adjImageBase64) {
-      details.push('Screenshot Evidence akan diunggah ke folder Google Drive "Evidence Finding CC" dan tautannya ditulis ke kolom J.');
-    }
     if (adjMarkStore) {
       details.push('Baris terkait di file Data Analysis store juga akan ditandai ADJUST BY CC (oranye #ff9900).');
     }
@@ -834,22 +903,39 @@ export function ArfiModuleView({
             status: adjStatus,
             followUp: adjFollowUp,
             targetSheet: adjTargetSheet,
-            imageBase64: adjImageBase64 || undefined,
+            evidenceUrl: imgurCheck.normalized,
             autoMarkStoreSheet: adjMarkStore,
           });
-          setAdjImageBase64('');
+          setAdjImgurUrl('');
+          setAdjImgPreviewFailed(false);
           setAdjItem('');
           return res;
         }),
     });
   }
 
-  function handleEvidenceFileSelect(file: File | null | undefined) {
+  async function handlePasteImgurFromClipboard() {
+    setActionError(null);
+    setImgurUploadError(null);
+    try {
+      const clipText = await navigator.clipboard.readText();
+      if (clipText && clipText.trim()) {
+        setAdjImgurUrl(clipText.trim());
+        setAdjImgPreviewFailed(false);
+      } else {
+        setActionError('Clipboard kosong. Salin link Imgur terlebih dahulu lalu klik Tempel.');
+      }
+    } catch {
+      setActionError('Browser memblokir akses clipboard otomatis. Tempel langsung dengan Ctrl + V di kolom Link Imgur.');
+    }
+  }
+
+  function handleImgurFileSelect(file: File | null | undefined) {
     if (!file) return;
     const reader = new FileReader();
     reader.onload = (ev) => {
       if (typeof ev.target?.result === 'string') {
-        setAdjImageBase64(ev.target.result);
+        void uploadScreenshotToImgur(ev.target.result);
       }
     };
     reader.readAsDataURL(file);
@@ -1425,13 +1511,12 @@ export function ArfiModuleView({
                     <span className="font-mono text-slate-800">Cmd+Shift+4</span>).
                   </li>
                   <li>
-                    Isi Store, Tanggal, Finding Sheet, Klasifikasi, &amp; Item lalu tekan{' '}
-                    <span className="font-mono text-slate-800">Ctrl + V</span> untuk menempel
-                    screenshot bukti.
+                    Tekan <span className="font-mono text-slate-800">Ctrl + V</span> atau pilih file
+                    untuk upload otomatis ke Imgur (atau tempel manual Link Imgur).
                   </li>
                   <li>
                     Kirim langsung ke <strong className="text-slate-800">REGION 1 / REGION 2</strong>{' '}
-                    lengkap dengan tautan Evidence Google Drive.
+                    lengkap dengan tautan Imgur di kolom J.
                   </li>
                 </ol>
               </section>
@@ -1864,63 +1949,163 @@ export function ArfiModuleView({
                 </div>
               </div>
 
-              {/* Evidence Screenshot Paste / File Upload */}
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Evidence Screenshot (Ctrl + V atau pilih file gambar)
-                </label>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  onChange={(e) => handleEvidenceFileSelect(e.target.files?.[0])}
-                />
-                {!adjImageBase64 ? (
-                  <div
-                    tabIndex={0}
-                    className="border-2 border-dashed border-slate-300 hover:border-sky-900 focus:border-sky-900 rounded-md p-5 text-center bg-slate-50/70 transition-colors outline-none"
-                  >
-                    <ClipboardPaste className="w-5 h-5 text-slate-500 mx-auto mb-1.5" />
-                    <p className="text-xs font-semibold text-slate-800">
-                      Tekan Ctrl + V di sini untuk menempel screenshot dari clipboard
-                    </p>
-                    <p className="text-[11px] text-slate-500 mt-0.5 mb-3">
-                      Otomatis diunggah ke folder Google Drive &ldquo;Evidence Finding CC&rdquo;
-                      sebagai tautan di kolom J
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => fileInputRef.current?.click()}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-md cursor-pointer"
+              {/* Upload Otomatis ke Imgur + Tempel Link Imgur */}
+              {(() => {
+                const imgurStatus = adjImgurUrl.trim() ? validateImgurUrl(adjImgurUrl) : null;
+                return (
+                  <div className="space-y-3">
+                    <div>
+                      <div className="flex items-center justify-between gap-2 mb-1.5">
+                        <span className="block text-xs font-semibold text-slate-700">
+                          Upload Langsung ke Imgur (Tanpa Pindah Tab)
+                        </span>
+                        <a
+                          href="https://imgur.com/upload"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-[11px] font-medium text-sky-900 hover:underline whitespace-nowrap shrink-0"
+                        >
+                          Buka imgur.com/upload
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                      </div>
+                      <input
+                        ref={imgurFileInputRef}
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => {
+                          handleImgurFileSelect(e.target.files?.[0]);
+                          e.target.value = '';
+                        }}
+                      />
+                      <div className="border border-dashed border-slate-300 rounded-md p-3.5 bg-slate-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          {uploadingImgur ? (
+                            <Loader2 className="w-4 h-4 text-sky-900 animate-spin shrink-0" />
+                          ) : (
+                            <ImagePlus className="w-4 h-4 text-slate-500 shrink-0" />
+                          )}
+                          <div className="min-w-0">
+                            <p className="text-xs font-medium text-slate-800">
+                              {uploadingImgur
+                                ? 'Mengunggah screenshot ke Imgur...'
+                                : 'Tekan Ctrl + V di halaman ini atau pilih gambar'}
+                            </p>
+                            <p className="text-[11px] text-slate-500">
+                              Link Imgur akan terisi otomatis ke kolom di bawah
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={uploadingImgur}
+                          onClick={() => imgurFileInputRef.current?.click()}
+                          className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 disabled:opacity-60 rounded-md cursor-pointer whitespace-nowrap shrink-0"
+                        >
+                          <ImagePlus className="w-3.5 h-3.5" />
+                          Pilih Gambar
+                        </button>
+                      </div>
+                      {imgurUploadError && (
+                        <p className="mt-1.5 text-xs text-red-700 bg-red-50 border border-red-200 rounded px-2.5 py-1.5">
+                          {imgurUploadError}
+                        </p>
+                      )}
+                    </div>
+
+                    <label
+                      htmlFor="qa-imgur-url"
+                      className="block text-xs font-semibold text-slate-700"
                     >
-                      <ImagePlus className="w-3.5 h-3.5" />
-                      Atau Pilih File Gambar
-                    </button>
-                  </div>
-                ) : (
-                  <div className="border border-slate-200 rounded-md p-3 bg-slate-50 space-y-2.5">
-                    <img
-                      src={adjImageBase64}
-                      alt="Pratinjau Screenshot Evidence"
-                      className="w-full max-h-52 object-contain rounded bg-white border border-slate-200"
-                    />
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs text-emerald-700 font-medium">
-                        Screenshot siap diunggah
-                      </span>
+                      Tempel Link Imgur *
+                    </label>
+                    <div className="flex flex-col sm:flex-row gap-2">
+                      <div className="relative flex-1">
+                        <Link2 className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <input
+                          id="qa-imgur-url"
+                          type="url"
+                          value={adjImgurUrl}
+                          onChange={(e) => {
+                            setAdjImgurUrl(e.target.value);
+                            setAdjImgPreviewFailed(false);
+                          }}
+                          placeholder="https://imgur.com/... atau https://i.imgur.com/..."
+                          className={`w-full pl-8 pr-8 py-2 text-xs bg-white border rounded-md focus:outline-none focus:ring-2 ${
+                            imgurStatus && !imgurStatus.valid
+                              ? 'border-red-300 focus:ring-red-500/20 focus:border-red-600'
+                              : imgurStatus?.valid
+                              ? 'border-emerald-300 focus:ring-emerald-500/20 focus:border-emerald-600'
+                              : 'border-slate-300 focus:ring-sky-900/20 focus:border-sky-900'
+                          }`}
+                        />
+                        {adjImgurUrl && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAdjImgurUrl('');
+                              setAdjImgPreviewFailed(false);
+                            }}
+                            aria-label="Hapus link Imgur"
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
                       <button
                         type="button"
-                        onClick={() => setAdjImageBase64('')}
-                        className="inline-flex items-center gap-1 text-xs font-medium text-red-700 hover:text-red-900 cursor-pointer"
+                        onClick={handlePasteImgurFromClipboard}
+                        className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-md cursor-pointer whitespace-nowrap shrink-0"
                       >
-                        <X className="w-3.5 h-3.5" />
-                        Hapus Screenshot
+                        <ClipboardPaste className="w-3.5 h-3.5" />
+                        Tempel Link
                       </button>
                     </div>
+
+                    {imgurStatus ? (
+                      imgurStatus.valid ? (
+                        <div className="border border-emerald-200 bg-emerald-50/70 rounded-md p-3 space-y-2.5">
+                          <div className="flex items-center justify-between gap-3">
+                            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-800">
+                              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                              Link Imgur valid · siap ditulis ke kolom J
+                            </span>
+                            <a
+                              href={imgurStatus.normalized}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-xs font-medium text-sky-900 hover:underline whitespace-nowrap shrink-0"
+                            >
+                              Buka Link
+                              <ExternalLink className="w-3 h-3" />
+                            </a>
+                          </div>
+                          {imgurStatus.isDirectImage && !adjImgPreviewFailed && (
+                            <img
+                              src={imgurStatus.normalized}
+                              alt="Pratinjau Evidence Imgur"
+                              referrerPolicy="no-referrer"
+                              onError={() => setAdjImgPreviewFailed(true)}
+                              className="w-full max-h-48 object-contain rounded bg-white border border-slate-200"
+                            />
+                          )}
+                        </div>
+                      ) : (
+                        <p className="text-xs text-red-700">{imgurStatus.error}</p>
+                      )
+                    ) : (
+                      <p className="text-[11px] text-slate-500">
+                        Evidence wajib berupa tautan Imgur (misalnya{' '}
+                        <span className="font-mono text-slate-700">https://imgur.com/...</span> atau{' '}
+                        <span className="font-mono text-slate-700">https://i.imgur.com/...</span>)
+                        dan langsung ditulis ke kolom J Master Finding.
+                      </p>
+                    )}
                   </div>
-                )}
-              </div>
+                );
+              })()}
 
               {/* Optional ADJUST BY CC checkbox */}
               <label className="flex items-start gap-2.5 p-3 rounded-md border border-slate-200 bg-slate-50/60 cursor-pointer">
@@ -2126,7 +2311,7 @@ export function ArfiModuleView({
                   <ResultStat label="Nomor Baris" value={String(lastResult.row)} />
                   <ResultStat
                     label="Evidence"
-                    value={lastResult.evidenceUrl ? 'Terunggah' : 'Tidak ada'}
+                    value={lastResult.evidenceUrl ? 'Link Imgur' : 'Tidak ada'}
                   />
                 </div>
                 {lastResult.evidenceUrl && (
@@ -2136,7 +2321,7 @@ export function ArfiModuleView({
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 text-xs font-medium text-sky-900 hover:underline break-all"
                   >
-                    Buka Screenshot Evidence di Google Drive
+                    Buka Evidence di Imgur
                     <ExternalLink className="w-3 h-3 shrink-0" />
                   </a>
                 )}
